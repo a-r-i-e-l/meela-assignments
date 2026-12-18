@@ -1,3 +1,39 @@
+## Quick start
+
+With the prerequisites below installed, run this from the repository root.
+
+```sh
+make demo
+```
+
+Open [the demo](http://127.0.0.1:3005/) to see **Hello Meela** from the [SQLite-backed API](http://127.0.0.1:3005/api/hello/Meela). Stop it with Ctrl+C. The intake form is still to come. See the [proposed resume design](docs/adr/0001-resuming-an-intake.md).
+
+### Prerequisites
+
+- Make, a C compiler and a linker (Xcode Command Line Tools on macOS or `build-essential` on Ubuntu).
+- Node.js 24 with npm. If you use nvm, run `nvm install` and `nvm use` at the repository root to use `.nvmrc`.
+- Stable Rust with Cargo, rustfmt and Clippy. With rustup, run `rustup toolchain install stable --component rustfmt --component clippy`. If your default differs, use `export RUSTUP_TOOLCHAIN=stable` in the shell running Make or Cargo.
+
+Allow network access for npm and Cargo to download dependencies. Keep loopback port 3005 free for Poem and 5173 for Vite during development.
+
+| Command | What it does |
+| --- | --- |
+| `make demo` | Runs setup, builds the Solid client and starts Poem on port 3005. |
+| `make setup` | Installs frontend dependencies from the lockfile with `npm ci`. |
+| `make test` | Runs the Rust tests with isolated databases. |
+| `make check` | After setup, runs strict TypeScript, ESLint, the production build, rustfmt, Clippy and Rust tests, as in CI. |
+
+Poem creates and migrates `backend/data.db` on startup without the SQLx CLI. It reads only the tracked public `backend/.env` for dotenv settings. A process variable takes precedence, for example `DATABASE_URL=sqlite://demo.db make demo`. See [database configuration](backend/README.md#database).
+
+### Develop with live reload
+
+Stop the demo and run `make setup` once. Start each command in a separate terminal from the repository root.
+
+1. Run `cd backend && cargo run --locked`. The API works without a production frontend build. Restart this process after Rust changes.
+2. Run `npm --prefix frontend run dev`. Open [Vite](http://127.0.0.1:5173/) for live updates. It proxies `/api` to Poem and exits if port 5173 is busy.
+
+---
+
 # Take-home task: Client Onboarding Form
 
 ## Background
