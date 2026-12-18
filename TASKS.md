@@ -1,6 +1,6 @@
 # Client intake checklist
 
-- [ ] **T00 · Run and verify the project from a fresh clone**
+- [x] **T00 · Run and verify the project from a fresh clone**
   - **Definition.** A reviewer can run the client and API with `make demo` and reproduce CI locally.
   - **Scope.** Connect Solid, strict TypeScript and Vite to Poem and SQLite. Preserve the starter assignment and tracked `backend/.env` unchanged. Load only that dotenv file, with process variables taking precedence. Include setup instructions and lockfiles.
   - **Acceptance.** Poem serves the client and API on `127.0.0.1:3005`. Vite proxies the API from loopback. Startup creates and migrates SQLite without a pre-existing database or SQLx CLI. Internal database failures return generic JSON with HTTP 500.
