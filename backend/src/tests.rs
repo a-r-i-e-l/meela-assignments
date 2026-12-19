@@ -426,3 +426,98 @@ async fn draft_progress_rejects_stale_unknown_and_completed_writes() {
         .unwrap();
     assert_eq!(revision, 1);
 }
+
+#[tokio::test]
+async fn skills_survive_restart_and_can_be_cleared() {
+    let dir = tempdir().unwrap();
+    let url = format!("sqlite://{}", dir.path().join("drafts.db").display());
+    let pool = init_pool(&url).await.unwrap();
+    let api = app(pool.clone(), dir.path());
+    let id = new_draft(&api).await.id;
+    let selected = r#"{"therapy_for":"self","help_with":"ok","skills":["acceptance","communication"],"step":3,"revision":0}"#;
+    put(&api, &id, selected, StatusCode::NO_CONTENT).await;
+    pool.close().await;
+
+    let api = app(init_pool(&url).await.unwrap(), dir.path());
+    let draft = reopen(&api, &id).await;
+    use intakes::Skill::{Acceptance, Communication};
+    assert!(draft.step == 3 && draft.skills.0 == [Acceptance, Communication]);
+    let earlier = r#"{"therapy_for":"couple","help_with":"","step":2,"revision":1}"#;
+    put(&api, &id, earlier, StatusCode::NO_CONTENT).await;
+    let draft = reopen(&api, &id).await;
+    assert!(draft.help_with.is_empty() && draft.skills.0 == [Acceptance, Communication]);
+    let clear = r#"{"therapy_for":"couple","help_with":"ok","skills":[],"step":3,"revision":2}"#;
+    put(&api, &id, clear, StatusCode::NO_CONTENT).await;
+    let draft = reopen(&api, &id).await;
+    assert!(draft.step == 3 && draft.skills.is_empty() && draft.revision == 3);
+}
+
+#[tokio::test]
+async fn submission_validates_then_closes_the_intake_once() {
+    let dir = tempdir().unwrap();
+    let pool = init_pool("sqlite::memory:").await.unwrap();
+    let api = app(pool.clone(), dir.path());
+    let id = new_draft(&api).await.id;
+    let saved = r#"{"therapy_for":"self","help_with":"ok","skills":["communication"],"step":3,"revision":0}"#;
+    put(&api, &id, saved, StatusCode::NO_CONTENT).await;
+    let limit = "🌱".repeat(500);
+    let five =
+        r#""acceptance","anxiety_management","setting_boundaries","self_esteem","finding_balance""#;
+    let submit = |text: &str, skills: &str| {
+        format!(
+            r#"{{"therapy_for":"couple","help_with":"{text}","skills":[{skills}],"step":3,"revision":1,"completed":true}}"#
+        )
+    };
+    let valid = submit(&limit, five);
+    for invalid in [
+        valid.replace("couple", "invalid"),
+        valid.replace(r#""step":3"#, r#""step":2"#),
+        submit(" \u{2003}", five),
+        submit(&"🌱".repeat(501), five),
+        submit("ok", ""),
+        submit("ok", &format!(r#"{five},"communication""#)),
+        submit("ok", r#""acceptance","acceptance""#),
+        submit("ok", r#""unknown""#),
+    ] {
+        put(&api, &id, &invalid, StatusCode::BAD_REQUEST).await;
+    }
+    put(
+        &api,
+        &id,
+        &valid.replace(":1,", ":0,"),
+        StatusCode::CONFLICT,
+    )
+    .await;
+    let draft = reopen(&api, &id).await;
+    assert!(
+        draft.revision == 1
+            && draft.therapy_for == "self"
+            && draft.help_with == "ok"
+            && draft.step == 3
+            && draft.skills.0 == [intakes::Skill::Communication]
+    );
+
+    put(&api, &id, &valid, StatusCode::NO_CONTENT).await;
+    let response = intake_request(&api, Some(&id), "", StatusCode::NO_CONTENT).await;
+    assert!(response.into_body().into_bytes().await.unwrap().is_empty());
+    assert!(intakes::draft_links(&pool).await.unwrap().is_empty());
+    put(&api, &id, &valid, StatusCode::NOT_FOUND).await;
+    put(&api, &id, &saved.replace(":0", ":2"), StatusCode::NOT_FOUND).await;
+    let stored = sqlx::query_as::<_, intakes::Draft>("SELECT * FROM intakes WHERE id = ?")
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    use intakes::Skill::*;
+    assert!(stored.therapy_for == "couple" && stored.help_with == limit && stored.revision == 2);
+    assert!(
+        stored.skills.0
+            == [
+                Acceptance,
+                AnxietyManagement,
+                SettingBoundaries,
+                SelfEsteem,
+                FindingBalance
+            ]
+    );
+}

@@ -19,7 +19,7 @@
   - **Acceptance.** Preserve empty values, spaces, line breaks and unfinished text. Confirm a write before changing screens. Block duplicate saves. Keep edits on failure and allow retry. A copied link opens the latest committed version of the draft.
   - **Tests.** Round-trip apostrophes, Unicode, literal markup and cleared text through the API. Save a partial sentence, close the tab, restart the API and open the link privately. Verify the exact sentence, question number and earlier choice.
 
-- [ ] **T03 · Validate and submit the completed intake**
+- [x] **T03 · Validate and submit the completed intake**
   - **Definition.** Only complete answers can be submitted. A finished intake cannot be reopened for editing.
   - **Scope.** Ask “What would you like to work on in therapy?” Choose 1–5 from acceptance, anxiety management, setting boundaries, self-esteem, communication and finding balance. Validate on the server. Complete the intake in one conditional write.
   - **Acceptance.** Incomplete answers can be saved. Moving past question 2 and finishing require nonblank text. At five choices the remaining unchecked options are disabled. Completed links show confirmation without answers.
@@ -43,3 +43,6 @@
   JSON array containing a valid choice. The stored value is still validated.
   We accept this for the local demo to keep deserialization simple.
   Revisit if external clients depend on a strict JSON contract.
+- **Lost submission confirmation (T03).** A request may commit before the
+  connection drops. Open the link in a new tab to check for confirmation
+  while keeping local edits available. The server rejects repeat submissions.
