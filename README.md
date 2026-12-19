@@ -1,3 +1,7 @@
+# Client intake
+
+This three-question form lets you stop mid-sentence and resume in another browser. The Solid client sends the answers and question number to a Rust API, which saves them together in SQLite.
+
 ## Quick start
 
 With the prerequisites below installed, run this from the repository root.
@@ -9,12 +13,23 @@ make demo
 Open [the demo](http://127.0.0.1:3005/) and use fictional data.
 
 1. Make a first choice to save a draft and open question 2. Type an unfinished answer, choose **Save and exit** and copy the link.
-2. Open the link in a private window on the same computer. Finish the text and choose **Next**. Select 1–5 skills. Try **Back** and **Next** to check that the selections stay saved.
+2. Open the link in a private window on the same computer. Check that question 2 shows your first choice and unfinished text. Finish the text and choose **Next**. Select 1–5 skills. Try **Back** and **Next** to check that the selections stay saved.
 3. Choose **Submit** to finish. Reopen the link to see confirmation. Submitted answers can no longer be viewed or edited through the app.
 
-**Back** and **Next** save the destination question. **Save and exit** saves the current question even with an incomplete answer. Wait for confirmation before leaving. Stop the demo with Ctrl+C.
+Typing alone doesn’t save changes. The form’s **Back** and **Next** buttons save your answers and the destination question. **Save and exit** saves your answers and the current question, even mid-sentence. Wait for confirmation before leaving. Stop the demo with Ctrl+C.
 
 Keep the address private. Anyone with the link and access to the running app can read and edit an unfinished draft. See the [resume decision](docs/adr/0001-resuming-an-intake.md).
+
+<details>
+<summary>Screenshots of the first question, save confirmation and skills</summary>
+
+![First question asking who therapy is for, with two choices](docs/screenshots/first-question.png)
+
+![Save confirmation explaining that the private link reopens question 2](docs/screenshots/progress-saved.png)
+
+![Question 3 with six skills, none selected, and Submit disabled](docs/screenshots/skills.png)
+
+</details>
 
 ### Prerequisites
 
