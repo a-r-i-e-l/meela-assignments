@@ -67,9 +67,42 @@ header {
   box-sizing: border-box;
   width: min(772px, 100% - 32px);
   margin: 32px 0;
-  padding: clamp(24px, 6vw, 72px);
+  min-width: 0;
+  padding: clamp(24px, 4vw, 48px) clamp(24px, 6vw, 72px);
   background: #fff;
 }
 
-.panel h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
+.panel h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: 24px; }
 .panel p { margin: 0 0 16px; }
+
+.panel textarea, .resume input {
+  box-sizing: border-box;
+  width: 100%;
+  display: block;
+  padding: 12px;
+  border: 1px solid;
+  border-radius: 0;
+  color: inherit;
+  background: white;
+  font: inherit;
+}
+textarea { resize: vertical; }
+input:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 3px solid var(--burgundy);
+  outline-offset: 2px;
+}
+fieldset { border: 0; padding: 0; margin: 0; }
+fieldset label { display: block; padding: 8px 0; cursor: pointer; }
+fieldset input { margin-right: 12px; accent-color: var(--burgundy); }
+a { color: inherit; }
+#count, .hint, .resume { font-size: 1rem; }
+#count { text-align: right; }
+#validation, .feedback, .resume label { font-weight: bold; }
+.feedback { margin: 16px 0 8px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.actions button { flex: 1 0 auto; width: auto; justify-content: center; padding-inline: 16px; }
+.secondary { background: white; border: 1px solid; }
+.actions button:disabled { opacity: 0.65; }
+.panel .hint { margin: 12px 0 24px; }
+.resume { border-top: 2px solid var(--pink); padding-top: 20px; }
+.resume input { flex: 4 1 240px; min-width: 0; }

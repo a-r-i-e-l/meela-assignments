@@ -94,7 +94,7 @@ fn app(pool: SqlitePool, dist: &Path) -> impl Endpoint + 'static {
     let api = Route::new()
         .at("/hello/:name", get(hello))
         .at("/intakes", post(intakes::create))
-        .at("/intakes/:id", get(intakes::load))
+        .at("/intakes/:id", get(intakes::load).put(intakes::save))
         .around(|endpoint, req| async move {
             Ok(endpoint
                 .get_response(req)

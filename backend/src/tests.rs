@@ -288,3 +288,141 @@ async fn intakes_reject_invalid_input_and_never_create_on_lookup() {
         assert_json(response, r#"{"error":"Internal server error"}"#).await;
     }
 }
+
+async fn new_draft(api: &impl Endpoint) -> intakes::Draft {
+    intake_request(api, None, r#"{"therapy_for":"self"}"#, StatusCode::CREATED)
+        .await
+        .into_body()
+        .into_json()
+        .await
+        .unwrap()
+}
+
+async fn reopen(api: &impl Endpoint, id: &str) -> intakes::Draft {
+    intake_request(api, Some(id), "", StatusCode::OK)
+        .await
+        .into_body()
+        .into_json()
+        .await
+        .unwrap()
+}
+
+async fn put(api: &impl Endpoint, id: &str, body: &str, expected: StatusCode) {
+    let req = Request::builder()
+        .method(Method::PUT)
+        .uri(format!("/api/intakes/{id}").parse().unwrap())
+        .header("Content-Type", "application/json")
+        .body(body.to_owned());
+    let response = api.get_response(req).await;
+    assert_eq!(response.status(), expected);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+}
+
+#[tokio::test]
+async fn draft_progress_survives_restart_choice_change_and_clear() {
+    let dir = tempdir().unwrap();
+    let url = format!("sqlite://{}", dir.path().join("drafts.db").display());
+    let pool = init_pool(&url).await.unwrap();
+    let api = app(pool.clone(), dir.path());
+    let id = new_draft(&api).await.id;
+    let other = new_draft(&api).await.id;
+    let body =
+        r#"{"therapy_for":"self","help_with":"  I'm 🌱\n<b>still…</b>  ","step":1,"revision":0}"#;
+    put(&api, &id, body, StatusCode::NO_CONTENT).await;
+    pool.close().await;
+
+    let api = app(init_pool(&url).await.unwrap(), dir.path());
+    let text = "  I'm 🌱\n<b>still…</b>  ";
+    let draft = reopen(&api, &id).await;
+    assert!(draft.help_with == text && draft.step == 1 && draft.revision == 1);
+    let changed =
+        r#"{"therapy_for":"couple","help_with":"  I'm 🌱\n<b>still…</b>  ","step":2,"revision":1}"#;
+    put(&api, &id, changed, StatusCode::NO_CONTENT).await;
+    let draft = reopen(&api, &id).await;
+    assert!(draft.therapy_for == "couple" && draft.help_with == text && draft.step == 2);
+    let clear = r#"{"therapy_for":"couple","help_with":"","step":2,"revision":2}"#;
+    put(&api, &id, clear, StatusCode::NO_CONTENT).await;
+    let draft = reopen(&api, &id).await;
+    assert!(draft.help_with.is_empty() && draft.revision == 3 && draft.therapy_for == "couple");
+    let untouched = reopen(&api, &other).await;
+    assert!(
+        untouched.revision == 0
+            && untouched.therapy_for == "self"
+            && untouched.help_with.is_empty()
+    );
+}
+
+#[tokio::test]
+async fn draft_progress_validates_before_saving_or_advancing() {
+    let dir = tempdir().unwrap();
+    let pool = init_pool(&format!(
+        "sqlite://{}",
+        dir.path().join("drafts.db").display()
+    ))
+    .await
+    .unwrap();
+    let api = app(pool, dir.path());
+    let id = new_draft(&api).await.id;
+    let body = |text: &str, step, revision| {
+        format!(
+            r#"{{"therapy_for":"self","help_with":"{text}","step":{step},"revision":{revision}}}"#
+        )
+    };
+    let spaces = " \u{2003} ";
+    put(&api, &id, &body(spaces, 2, 0), StatusCode::NO_CONTENT).await;
+    for invalid in [
+        "{}".into(),
+        body("ok", 2, 1).replace("self", "invalid"),
+        body("ok", 0, 1),
+        body("ok", 4, 1),
+        body("ok", 2, -1),
+        body("", 3, 1),
+        body(spaces, 3, 1),
+        body(&"🌱".repeat(501), 2, 1),
+    ] {
+        put(&api, &id, &invalid, StatusCode::BAD_REQUEST).await;
+    }
+    let draft = reopen(&api, &id).await;
+    assert!(draft.help_with == spaces && draft.revision == 1 && draft.step == 2);
+    let limit = "🌱".repeat(500);
+    put(&api, &id, &body(&limit, 3, 1), StatusCode::NO_CONTENT).await;
+    let draft = reopen(&api, &id).await;
+    assert!(draft.help_with == limit && draft.step == 3 && draft.revision == 2);
+}
+
+#[tokio::test]
+async fn draft_progress_rejects_stale_unknown_and_completed_writes() {
+    let dir = tempdir().unwrap();
+    let pool = init_pool(&format!(
+        "sqlite://{}",
+        dir.path().join("drafts.db").display()
+    ))
+    .await
+    .unwrap();
+    let api = app(pool.clone(), dir.path());
+    let id = new_draft(&api).await.id;
+    let winner = r#"{"therapy_for":"couple","help_with":"first","step":3,"revision":0}"#;
+    let late = r#"{"therapy_for":"self","help_with":"","step":1,"revision":0}"#;
+    put(&api, "unknown", winner, StatusCode::NOT_FOUND).await;
+    put(&api, &id, winner, StatusCode::NO_CONTENT).await;
+    put(&api, &id, late, StatusCode::CONFLICT).await;
+    let draft = reopen(&api, &id).await;
+    assert!(
+        draft.therapy_for == "couple"
+            && draft.help_with == "first"
+            && draft.step == 3
+            && draft.revision == 1
+    );
+    sqlx::query("UPDATE intakes SET completed = 1 WHERE id = ?")
+        .bind(&id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    put(&api, &id, &late.replace(":0", ":1"), StatusCode::NOT_FOUND).await;
+    let revision: i64 = sqlx::query_scalar("SELECT revision FROM intakes WHERE id = ?")
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(revision, 1);
+}
