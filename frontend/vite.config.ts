@@ -24,7 +24,18 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "^/api(?:/|\\?|$)": "http://127.0.0.1:3005" },
+    proxy: {
+      "^/api(?:/|\\?|$)": {
+        target: "http://127.0.0.1:3005",
+        changeOrigin: true,
+        configure(proxy) {
+          // Vite logs the request URL if the API is down.
+          proxy.on("error", (_error, req) => {
+            req.url = "/api";
+          });
+        },
+      },
+    },
   },
   build: { outDir: "dist" },
 });

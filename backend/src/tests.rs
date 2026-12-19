@@ -193,3 +193,98 @@ async fn rejects_invalid_urls_without_echoing_values() {
         assert!(!error.contains("secret"));
     }
 }
+
+async fn intake_request(
+    api: &impl Endpoint,
+    id: Option<&str>,
+    body: &str,
+    status: StatusCode,
+) -> Response {
+    let req = match id {
+        Some(id) => Request::builder()
+            .uri(format!("/api/intakes/{id}").parse().unwrap())
+            .finish(),
+        None => Request::builder()
+            .method(Method::POST)
+            .uri("/api/intakes".parse().unwrap())
+            .header("Content-Type", "application/json")
+            .body(body.to_owned()),
+    };
+    let response = api.get_response(req).await;
+    assert_eq!(response.status(), status);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    response
+}
+
+#[tokio::test]
+async fn intakes_reopen_separately_and_helper_only_lists_unfinished_links() {
+    let dir = tempdir().unwrap();
+    let url = format!("sqlite://{}", dir.path().join("drafts.db").display());
+    let pool = init_pool(&url).await.unwrap();
+    let api = app(pool.clone(), dir.path());
+    let mut drafts = Vec::new();
+    for choice in ["self", "couple"] {
+        let body = format!(r#"{{"therapy_for":"{choice}"}}"#);
+        let response = intake_request(&api, None, &body, StatusCode::CREATED).await;
+        let draft = response
+            .into_body()
+            .into_json::<intakes::Draft>()
+            .await
+            .unwrap();
+        assert!(uuid::Uuid::try_parse(&draft.id).is_ok_and(|id| id.get_version_num() == 4));
+        assert!(draft.therapy_for == choice && draft.step == 2);
+        drafts.push(draft);
+    }
+    assert!(drafts[0].id != drafts[1].id);
+    pool.close().await;
+
+    let pool = init_pool(&url).await.unwrap();
+    let api = app(pool.clone(), dir.path());
+    for draft in &drafts {
+        let response = intake_request(&api, Some(&draft.id), "", StatusCode::OK).await;
+        let saved = response
+            .into_body()
+            .into_json::<intakes::Draft>()
+            .await
+            .unwrap();
+        assert!(saved.id == draft.id && saved.therapy_for == draft.therapy_for && saved.step == 2);
+    }
+    sqlx::query("UPDATE intakes SET completed = 1 WHERE id = ?")
+        .bind(&drafts[0].id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let links = intakes::draft_links(&pool).await.unwrap();
+    assert!(links == [format!("http://{ADDRESS}/intake/{}", drafts[1].id)]);
+}
+
+#[tokio::test]
+async fn intakes_reject_invalid_input_and_never_create_on_lookup() {
+    let dir = tempdir().unwrap();
+    let url = format!("sqlite://{}", dir.path().join("drafts.db").display());
+    let pool = init_pool(&url).await.unwrap();
+    let api = app(pool.clone(), dir.path());
+    for body in [
+        "{",
+        "{}",
+        r#"{"therapy_for":"invalid"}"#,
+        r#"{"therapy_for":"self","step":1}"#,
+    ] {
+        let response = intake_request(&api, None, body, StatusCode::BAD_REQUEST).await;
+        assert_json(response, r#"{"error":"Invalid choice"}"#).await;
+    }
+    let unknown = uuid::Uuid::new_v4().to_string();
+    intake_request(&api, Some(&unknown), "", StatusCode::NOT_FOUND).await;
+    assert!(intakes::draft_links(&pool).await.unwrap().is_empty());
+    pool.close().await;
+    for id in [None, Some(unknown.as_str())] {
+        let response = intake_request(
+            &api,
+            id,
+            r#"{"therapy_for":"self"}"#,
+            StatusCode::INTERNAL_SERVER_ERROR,
+        )
+        .await;
+        assert_json(response, r#"{"error":"Internal server error"}"#).await;
+    }
+}

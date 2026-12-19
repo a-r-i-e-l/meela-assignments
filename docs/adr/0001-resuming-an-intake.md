@@ -14,11 +14,15 @@ An account could support recovery but would add identity management. A public dr
 
 The server generates one random UUIDv4 per intake. A stable link grants read and write access to that draft. Save the complete answers and the explicit step together in file-backed SQLite. A person can revisit an answered question, so the first unanswered field cannot reliably identify their position.
 
+Create the draft on the first choice so a landing page visit leaves no empty record. One SQLite insert stores the choice and step 2 atomically. Disable both choices while waiting and never retry creation automatically. If confirmation is lost after commit, a manual retry can create another draft. We accept that limitation for this demo instead of storing idempotency keys.
+
 The form’s **Back** and **Next** buttons save the destination step. **Save and exit** saves the current step. Wait for server confirmation before leaving. Preserve cleared values. Require complete answers on submission. After submission, reject further edits and return confirmation without answers.
 
 ## Local access
 
 The demo has no sign-in. Bind Poem to `127.0.0.1:3005` and keep Vite on loopback because its development proxy also reaches the API. This keeps the default listeners off the local network. Test resume links in a private window on the same computer. Use a narrow browser viewport for mobile layout checks.
+
+Only the local `make drafts` command lists unfinished test links. There is no directory endpoint.
 
 ## Consequences
 

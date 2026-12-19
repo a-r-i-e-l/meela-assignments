@@ -6,10 +6,13 @@ use poem::{
     get, handler,
     http::StatusCode,
     listener::TcpListener,
+    post,
     web::{Data, Json, Path as RoutePath},
 };
 use serde::Serialize;
 use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
+
+mod intakes;
 
 #[cfg(test)]
 mod tests;
@@ -88,7 +91,16 @@ async fn hello(Data(pool): Data<&SqlitePool>, RoutePath(name): RoutePath<String>
 }
 
 fn app(pool: SqlitePool, dist: &Path) -> impl Endpoint + 'static {
-    let api = Route::new().at("/hello/:name", get(hello));
+    let api = Route::new()
+        .at("/hello/:name", get(hello))
+        .at("/intakes", post(intakes::create))
+        .at("/intakes/:id", get(intakes::load))
+        .around(|endpoint, req| async move {
+            Ok(endpoint
+                .get_response(req)
+                .await
+                .with_header("Cache-Control", "no-store"))
+        });
     let dist = dist.to_owned();
     let client = make(move |req| {
         let dist = dist.clone();
@@ -117,6 +129,15 @@ async fn main() -> Result<(), &'static str> {
     env_logger::init();
     let backend = Path::new(env!("CARGO_MANIFEST_DIR"));
     let pool = init_pool(&database_url(backend)?).await?;
+    if env::args().nth(1).as_deref() == Some("drafts") {
+        for link in intakes::draft_links(&pool)
+            .await
+            .map_err(|_| "Cannot list drafts.")?
+        {
+            println!("{link}");
+        }
+        return Ok(());
+    }
     let dist = backend.parent().unwrap().join("frontend/dist");
     Server::new(TcpListener::bind(ADDRESS))
         .run(app(pool, &dist))
