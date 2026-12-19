@@ -1,9 +1,12 @@
-.PHONY: demo setup check test frontend-check rust-check
+.PHONY: demo drafts setup check test frontend-check rust-check
 
 # One command for a reviewer with Node/npm, Make and Rust installed.
 demo: setup
 	npm --prefix frontend run build
 	cd backend && cargo run --locked
+
+drafts:
+	@cd backend && cargo run --quiet --locked -- drafts
 
 setup:
 	npm --prefix frontend ci

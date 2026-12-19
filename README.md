@@ -6,7 +6,9 @@ With the prerequisites below installed, run this from the repository root.
 make demo
 ```
 
-Open [the demo](http://127.0.0.1:3005/) to see **Hello Meela** from the [SQLite-backed API](http://127.0.0.1:3005/api/hello/Meela). Stop it with Ctrl+C. The intake form is still to come. See the [proposed resume design](docs/adr/0001-resuming-an-intake.md).
+Open [the demo](http://127.0.0.1:3005/) and use fictional data. The first choice saves a draft and opens question 2. Type an unfinished answer, choose **Save and exit**, then copy the link. Open it in a private window on the same computer to resume. The form’s **Back** and **Next** buttons also save. Wait for confirmation before leaving. Question 3 currently supports navigation and saving only. Stop the demo with Ctrl+C.
+
+Keep the address private. Anyone with the link and access to the running app can read and edit the draft. See the [proposed resume design](docs/adr/0001-resuming-an-intake.md).
 
 ### Prerequisites
 
@@ -19,6 +21,7 @@ Allow network access for npm and Cargo to download dependencies. Keep loopback p
 | Command | What it does |
 | --- | --- |
 | `make demo` | Runs setup, builds the Solid client and starts Poem on port 3005. |
+| `make drafts` | Local developer helper. Lists private links for unfinished test drafts in the configured database. Keep terminal output out of logs and screenshots. |
 | `make setup` | Installs frontend dependencies from the lockfile with `npm ci`. |
 | `make test` | Runs the Rust tests with isolated databases. |
 | `make check` | After setup, runs strict TypeScript, ESLint, the production build, rustfmt, Clippy and Rust tests, as in CI. |
