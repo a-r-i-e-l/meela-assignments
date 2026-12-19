@@ -51,6 +51,13 @@ function warnBeforeLeaving(active: () => boolean) {
   });
 }
 
+// Disabling a pending action can drop focus. Respect focus moved during the request.
+function restoreFocus(element: Element | null) {
+  if (document.activeElement === document.body && element instanceof HTMLElement) {
+    element.focus();
+  }
+}
+
 function Landing() {
   const [saving, setSaving] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -70,6 +77,7 @@ function Landing() {
 
   async function start(choice: Choice) {
     if (saving()) return;
+    const trigger = document.activeElement;
     setSaving(true);
     setFailed(false);
     try {
@@ -88,6 +96,7 @@ function Landing() {
       setCreated(false);
       setFailed(true);
       setSaving(false);
+      restoreFocus(trigger);
     }
   }
 
@@ -178,6 +187,7 @@ function Editor(props: { initial: Draft; onComplete: () => void }) {
     }
     const { id, therapy_for, help_with, skills, revision } = edit();
     if (completed && !skills.length) return;
+    const trigger = document.activeElement;
     setSaving(true);
     setFailed(false);
     try {
@@ -208,6 +218,7 @@ function Editor(props: { initial: Draft; onComplete: () => void }) {
       setFailed(true);
     } finally {
       setSaving(false);
+      if (failed()) restoreFocus(trigger);
     }
   }
 
@@ -277,7 +288,8 @@ function Editor(props: { initial: Draft; onComplete: () => void }) {
             </Show>
           </div>
         }>
-          <a href={window.location.pathname} target="_blank" rel="noreferrer">Open latest save in a new tab</a>
+          <a ref={link => onMount(() => restoreFocus(link))}
+            href={window.location.pathname} target="_blank" rel="noreferrer">Open latest save in a new tab</a>
         </Show>
         <p class="hint">Back, Next and Save and exit save your progress. Leaving before confirmation may lose changes.</p>
       </Show>
@@ -322,7 +334,13 @@ function Intake(props: { id: string }) {
     <section class="intake">
       <header>Meela</header>
       <div class="panel">
-        <Show when={!completed()} fallback={<div role="status"><h1>Your intake has been submitted.</h1></div>}>
+        <Show when={!completed()} fallback={
+          <div role="status">
+            <h1 tabIndex={-1} ref={heading => onMount(() => restoreFocus(heading))}>
+              Your intake has been submitted.
+            </h1>
+          </div>
+        }>
           <Show when={initial()} fallback={<p role="status">{message()}</p>}>
             {draft => <Editor initial={draft()} onComplete={() => setCompleted(true)} />}
           </Show>
