@@ -25,7 +25,7 @@
   - **Acceptance.** Incomplete answers can be saved. Moving past question 2 and finishing require nonblank text. At five choices the remaining unchecked options are disabled. Completed links show confirmation without answers.
   - **Tests.** Cover 500 and 501 Unicode code points, whitespace-only text, zero and six selections on submission, duplicate or unknown values, invalid steps, repeat submission and a late draft save. Rejected writes must preserve prior data.
 
-- [ ] **T04 · Verify recovery and accessible navigation**
+- [x] **T04 · Verify recovery and accessible navigation**
   - **Definition.** A client can recover from a failed save and complete the form by keyboard or on a phone.
   - **Scope.** Apply Meela’s pink header, burgundy background, white panel and yellow actions. Use native controls, visible focus, a step count, readable selected labels and announced save feedback.
   - **Acceptance.** Save and exit works with incomplete answers. A missing link and a temporary load failure have distinct messages. The link can be selected if clipboard access fails. Navigation never covers the answers.
