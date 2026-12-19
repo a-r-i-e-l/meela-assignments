@@ -1,0 +1,1 @@
+ALTER TABLE intakes ADD COLUMN skills TEXT NOT NULL DEFAULT '[]';

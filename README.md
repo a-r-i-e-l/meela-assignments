@@ -6,9 +6,15 @@ With the prerequisites below installed, run this from the repository root.
 make demo
 ```
 
-Open [the demo](http://127.0.0.1:3005/) and use fictional data. The first choice saves a draft and opens question 2. Type an unfinished answer, choose **Save and exit**, then copy the link. Open it in a private window on the same computer to resume. The form’s **Back** and **Next** buttons also save. Wait for confirmation before leaving. Question 3 currently supports navigation and saving only. Stop the demo with Ctrl+C.
+Open [the demo](http://127.0.0.1:3005/) and use fictional data.
 
-Keep the address private. Anyone with the link and access to the running app can read and edit the draft. See the [proposed resume design](docs/adr/0001-resuming-an-intake.md).
+1. Make a first choice to save a draft and open question 2. Type an unfinished answer, choose **Save and exit** and copy the link.
+2. Open the link in a private window on the same computer. Finish the text and choose **Next**. Select 1–5 skills. Try **Back** and **Next** to check that the selections stay saved.
+3. Choose **Submit** to finish. Reopen the link to see confirmation. Submitted answers can no longer be viewed or edited through the app.
+
+**Back** and **Next** save the destination question. **Save and exit** saves the current question even with an incomplete answer. Wait for confirmation before leaving. Stop the demo with Ctrl+C.
+
+Keep the address private. Anyone with the link and access to the running app can read and edit an unfinished draft. See the [resume decision](docs/adr/0001-resuming-an-intake.md).
 
 ### Prerequisites
 

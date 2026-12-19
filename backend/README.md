@@ -15,3 +15,9 @@ For a separate local database, run `DATABASE_URL=sqlite://scratch.db cargo run -
 ## Tests
 
 From the repository root, run `make test` for Rust tests using temporary or in-memory databases. Run `make setup` before `make check` for the full suite.
+
+## Saving and submitting
+
+The intake PUT accepts the answers, destination step and expected revision. Skills are a short JSON array stored on the intake row because the app always loads and saves them together. Existing drafts start with an empty list. Omitting skills preserves them for older clients. Sending `[]` clears them.
+
+Setting `completed` to `true` on step 3 submits in the same write. A stale revision returns 409. Writes to missing or completed drafts return 404. GET returns 200 with an unfinished draft, 204 without a body for a completed intake and 404 for an unknown link.
