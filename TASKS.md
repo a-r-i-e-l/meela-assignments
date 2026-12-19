@@ -31,7 +31,7 @@
   - **Acceptance.** Save and exit works with incomplete answers. A missing link and a temporary load failure have distinct messages. The link can be selected if clipboard access fails. Navigation never covers the answers.
   - **Tests.** Stop the API during a save, confirm the edits remain visible, restart and retry. With all three questions answered, go back to question 2, save and reopen there. Clear the text and save again. Verify the empty text and retained skills. Repeat by keyboard and at phone width.
 
-- [ ] **T05 · Verify the reviewer experience**
+- [x] **T05 · Verify the reviewer experience**
   - **Definition.** Someone with only the fork and its README can run the demo and reproduce save and resume.
   - **Scope.** Verify prerequisites, commands and the resume example. Add screenshots from this implementation using fictional data. Preserve the original brief and link the [resume decision](docs/adr/0001-resuming-an-intake.md).
   - **Acceptance.** A fresh clone works without copied dependencies, database, build output, local configuration or an AI assistant. The README states when progress is saved and who can use a link.
